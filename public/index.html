@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>坦克大战 - 主页</title>
+  <style>
+    :root{ --bg:#0b1220; --fg:#e8f0ff; --muted:#a8b3c7; --card:#121b30; --border:#243055; --acc:#60a5fa; }
+    body{
+      margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "PingFang SC", "Noto Sans CJK SC", Arial;
+      color:var(--fg);
+      background: radial-gradient(1200px 900px at 50% 20%, #122045 0%, var(--bg) 55%, #070b14 100%);
+    }
+    .wrap{ width:min(880px, 92vw); display:grid; gap:16px; }
+    .top{ display:flex; align-items:flex-end; justify-content:space-between; gap:12px; }
+    h1{ margin:0; font-size:28px; letter-spacing:1px; }
+    .sub{ color:var(--muted); font-size:13px; line-height:1.4; }
+    .grid{ display:grid; grid-template-columns: 1.1fr .9fr; gap:16px; }
+    @media (max-width: 860px){ .grid{ grid-template-columns:1fr; } }
+    .card{
+      background: linear-gradient(180deg, rgba(18,27,48,.92), rgba(12,18,32,.92));
+      border:1px solid var(--border);
+      border-radius:16px;
+      padding:16px;
+      box-shadow: 0 18px 45px rgba(0,0,0,.35);
+    }
+    .row{ display:flex; gap:10px; flex-wrap:wrap; }
+    label{ display:block; font-size:12px; color:var(--muted); margin:10px 0 6px; }
+    input{
+      width:100%; box-sizing:border-box; padding:10px 12px;
+      border-radius:12px; border:1px solid var(--border);
+      background: rgba(0,0,0,.25); color:var(--fg); outline:none;
+    }
+    input:focus{ border-color: rgba(96,165,250,.8); box-shadow:0 0 0 3px rgba(96,165,250,.12); }
+    button{
+      cursor:pointer;
+      border:1px solid rgba(96,165,250,.55);
+      background: rgba(96,165,250,.12);
+      color:var(--fg);
+      padding:10px 12px;
+      border-radius:14px;
+      font-weight:600;
+      transition: transform .08s ease, background .15s ease, border-color .15s ease;
+    }
+    button:hover{ background: rgba(96,165,250,.2); border-color: rgba(96,165,250,.9); }
+    button:active{ transform: translateY(1px); }
+    .primary{ background: rgba(96,165,250,.2); }
+    .ghost{ border-color: rgba(255,255,255,.12); background: rgba(255,255,255,.06); }
+    .small{ font-size:12px; padding:8px 10px; border-radius:12px; }
+    .hint{ color:var(--muted); font-size:12px; margin-top:10px; line-height:1.5; }
+    .modeTitle{ font-size:14px; margin:0 0 10px; color:#dce6ff; }
+    .err{ color:#ffb4b4; font-size:12px; min-height:16px; margin-top:8px; }
+    .kbd{
+      display:inline-block; padding:2px 6px; border-radius:8px;
+      border:1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06);
+      font-size:11px; color:#d6deef;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>坦克大战</h1>
+        <div class="sub">单机模式 + 在线 4 人双阵营 PvP（服务器权威同步，客户端插值渲染）。</div>
+      </div>
+      <div class="sub">操控：<span class="kbd">W</span><span class="kbd">A</span><span class="kbd">S</span><span class="kbd">D</span> 移动，<span class="kbd">鼠标左键</span> 开火</div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <p class="modeTitle">单机</p>
+        <div class="row">
+          <button class="primary" id="btnSingle">开始单机（原玩法）</button>
+          <a href="single.html" style="display:none">single</a>
+        </div>
+        <div class="hint">提示：单机玩法保持你原来的版本（已修复闪屏/去除扫光横线，并改为 WASD + 鼠标左键开火）。</div>
+      </div>
+
+      <div class="card">
+        <p class="modeTitle">在线 PvP（最多 4 人，双阵营）</p>
+        <label>你的昵称</label>
+        <input id="name" maxlength="16" placeholder="例如：玩家1" />
+
+        <label>房间号（可选：留空则快速匹配）</label>
+        <input id="room" maxlength="10" placeholder="例如：ABCD" />
+
+        <div class="row" style="margin-top:12px">
+          <button class="primary" id="btnQuick">快速匹配</button>
+          <button id="btnCreate" class="ghost">创建房间</button>
+          <button id="btnJoin" class="ghost">加入房间</button>
+        </div>
+
+        <div class="err" id="err"></div>
+
+        <div class="hint">
+          - 规则：击杀对方加分，先到 15 分获胜。<br/>
+          - 断线会自动离开房间；房间满员时无法加入。<br/>
+          - 如果要在 Render 部署：把整个项目上传为 Web Service，Start Command 为 <span class="kbd">npm start</span>。
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/menu.js"></script>
+</body>
+</html>

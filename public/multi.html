@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>坦克大战 - 在线 PvP</title>
+  <style>
+    :root{ --bg:#0b1220; --fg:#e8f0ff; --muted:#a8b3c7; --border:#243055; --acc:#60a5fa; }
+    body{
+      margin:0; min-height:100vh;
+      display:flex; align-items:center; justify-content:center;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "PingFang SC", "Noto Sans CJK SC", Arial;
+      color:var(--fg);
+      background: radial-gradient(1200px 900px at 50% 20%, #122045 0%, var(--bg) 55%, #070b14 100%);
+      overflow:hidden;
+    }
+    #wrap{ width:min(920px, 96vw); display:flex; flex-direction:column; gap:10px; align-items:center; }
+    #topbar{
+      width:min(920px, 96vw);
+      display:flex; justify-content:space-between; align-items:center;
+      gap:10px;
+    }
+    a{
+      color:var(--fg); text-decoration:none;
+      border:1px solid rgba(255,255,255,.14);
+      padding:8px 10px; border-radius:12px;
+      background: rgba(0,0,0,.25);
+    }
+    a:hover{ border-color: rgba(96,165,250,.75); }
+    #hud{
+      flex:1;
+      width:min(920px, 96vw);
+      display:flex; justify-content:space-between; align-items:flex-start;
+      gap:10px;
+      pointer-events:none;
+      position:relative;
+    }
+    #leftHud, #rightHud{
+      pointer-events:none;
+      background: rgba(0,0,0,.25);
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:14px;
+      padding:10px 12px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 12px 30px rgba(0,0,0,.25);
+      font-size:12px;
+      line-height:1.5;
+      min-width: 180px;
+    }
+    #rightHud{ text-align:right; }
+    #msg{
+      position:absolute; left:50%; top:50%;
+      transform:translate(-50%,-50%);
+      text-align:center;
+      background: rgba(0,0,0,.36);
+      border:1px solid rgba(255,255,255,.16);
+      border-radius:16px;
+      padding:14px 16px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 18px 45px rgba(0,0,0,.35);
+      pointer-events:none;
+      min-width: 260px;
+      display:none;
+    }
+    canvas{
+      width:min(92vw, 640px);
+      height:auto;
+      image-rendering: pixelated;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.10);
+      box-shadow: 0 18px 55px rgba(0,0,0,.45);
+      background: rgba(0,0,0,.28);
+    }
+    .muted{ color:var(--muted); }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <div id="topbar">
+      <a href="/">← 返回主页</a>
+      <div class="muted">WASD 移动 / 鼠标左键开火</div>
+      <a id="copyRoom" href="javascript:void(0)">复制房间号</a>
+    </div>
+
+    <div id="hud">
+      <div id="leftHud">连接中…</div>
+      <div id="rightHud"></div>
+      <div id="msg"></div>
+    </div>
+
+    <canvas id="cv" width="512" height="512"></canvas>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="js/mp-client.js"></script>
+</body>
+</html>
