@@ -144,29 +144,57 @@ class Input {
 function setupTouchControls(game){
   const bar = document.getElementById("touchBar");
   if (!bar) return;
-  const isTouch = matchMedia("(pointer: coarse), (hover: none)").matches;
+  const isTouch = (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) || ("ontouchstart" in window);
   if (!isTouch) return;
 
   const bindHold = (el, onDown, onUp)=>{
     if (!el) return;
-    let pid = null;
-    el.addEventListener("pointerdown", (e)=>{
-      if (e.pointerType === "mouse") return;
-      e.preventDefault();
-      if (pid !== null) return;
-      pid = e.pointerId;
-      try{ el.setPointerCapture(pid); }catch{}
+
+    // Use Pointer Events when available; fall back to Touch Events for older webviews.
+    let activePointerId = null;
+    let activeTouch = false;
+
+    const down = (e)=>{
+      // Ignore desktop mouse for touch UI
+      if (e && e.pointerType === "mouse") return;
+      try{ e && e.preventDefault(); }catch{}
+      if (activePointerId !== null || activeTouch) return;
+
+      if (e && typeof e.pointerId === "number"){
+        activePointerId = e.pointerId;
+        try{ el.setPointerCapture(activePointerId); }catch{}
+      }else{
+        activeTouch = true;
+      }
       onDown();
-    }, {passive:false});
-    const end = (e)=>{
-      if (pid === null) return;
-      if (e && e.pointerId !== pid) return;
-      pid = null;
-      onUp();
     };
-    el.addEventListener("pointerup", end, {passive:false});
-    el.addEventListener("pointercancel", end, {passive:false});
-    el.addEventListener("lostpointercapture", ()=>end(), {passive:true});
+
+    const up = (e)=>{
+      try{ e && e.preventDefault(); }catch{}
+      if (activePointerId !== null){
+        if (e && typeof e.pointerId === "number" && e.pointerId !== activePointerId) return;
+        activePointerId = null;
+        onUp();
+        return;
+      }
+      if (activeTouch){
+        activeTouch = false;
+        onUp();
+      }
+    };
+
+    // Pointer events
+    if (window.PointerEvent){
+      el.addEventListener("pointerdown", down, {passive:false});
+      el.addEventListener("pointerup", up, {passive:false});
+      el.addEventListener("pointercancel", up, {passive:false});
+      el.addEventListener("lostpointercapture", ()=>up(), {passive:true});
+    }
+
+    // Touch fallback
+    el.addEventListener("touchstart", (e)=>down(e), {passive:false});
+    el.addEventListener("touchend", (e)=>up(e), {passive:false});
+    el.addEventListener("touchcancel", (e)=>up(e), {passive:false});
   };
 
   bindHold(document.getElementById("btnUp"),   ()=>game.input.setDir("up", true),    ()=>game.input.setDir("up", false));
