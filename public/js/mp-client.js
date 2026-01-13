@@ -72,6 +72,19 @@ class Input {
     canvas.addEventListener("pointerup", (e)=>this.onPointerUp(e), {passive:false});
     canvas.addEventListener("contextmenu", (e)=>e.preventDefault());
   }
+
+  // For touch controls
+  setDir(dir, down){
+    const v = !!down;
+    if (dir==="left") this._k.left = v;
+    else if (dir==="right") this._k.right = v;
+    else if (dir==="up") this._k.up = v;
+    else if (dir==="down") this._k.down = v;
+  }
+  setFireDown(down){
+    if (down && !this._fireDown) this._firePressed = true;
+    this._fireDown = !!down;
+  }
   reset(){
     this._k = {up:false,down:false,left:false,right:false};
     this._fireDown = false;
@@ -125,6 +138,50 @@ class Input {
     const v = this._firePressed;
     this._firePressed = false;
     return v;
+  }
+}
+
+function setupTouchControls(game){
+  const bar = document.getElementById("touchBar");
+  if (!bar) return;
+  const isTouch = matchMedia("(pointer: coarse), (hover: none)").matches;
+  if (!isTouch) return;
+
+  const bindHold = (el, onDown, onUp)=>{
+    if (!el) return;
+    let pid = null;
+    el.addEventListener("pointerdown", (e)=>{
+      if (e.pointerType === "mouse") return;
+      e.preventDefault();
+      if (pid !== null) return;
+      pid = e.pointerId;
+      try{ el.setPointerCapture(pid); }catch{}
+      onDown();
+    }, {passive:false});
+    const end = (e)=>{
+      if (pid === null) return;
+      if (e && e.pointerId !== pid) return;
+      pid = null;
+      onUp();
+    };
+    el.addEventListener("pointerup", end, {passive:false});
+    el.addEventListener("pointercancel", end, {passive:false});
+    el.addEventListener("lostpointercapture", ()=>end(), {passive:true});
+  };
+
+  bindHold(document.getElementById("btnUp"),   ()=>game.input.setDir("up", true),    ()=>game.input.setDir("up", false));
+  bindHold(document.getElementById("btnDown"), ()=>game.input.setDir("down", true),  ()=>game.input.setDir("down", false));
+  bindHold(document.getElementById("btnLeft"), ()=>game.input.setDir("left", true),  ()=>game.input.setDir("left", false));
+  bindHold(document.getElementById("btnRight"),()=>game.input.setDir("right", true), ()=>game.input.setDir("right", false));
+  bindHold(document.getElementById("btnFire"), ()=>game.input.setFireDown(true),      ()=>game.input.setFireDown(false));
+
+  const pause = document.getElementById("btnPause");
+  if (pause){
+    pause.addEventListener("pointerdown", (e)=>{
+      if (e.pointerType === "mouse") return;
+      e.preventDefault();
+      game.togglePause();
+    }, {passive:false});
   }
 }
 
@@ -375,6 +432,7 @@ class NetClient {
     this.local = null;        // local predicted state
     this.predBullets = [];    // cosmetic
     this.input = new Input(cv);
+    setupTouchControls(this);
     this.seq = 0;
 
     this._lastFrame = performance.now();

@@ -22,7 +22,8 @@
     .app{
       height:100%;
       display:grid;
-      grid-template-rows:auto 1fr auto;
+      /* extra row for mobile touch controls (shown only on touch devices) */
+      grid-template-rows:auto 1fr auto auto;
       gap:10px;
       padding:14px 14px calc(14px + env(safe-area-inset-bottom));
       box-sizing:border-box;
@@ -118,7 +119,69 @@
       background: linear-gradient(135deg, rgba(255,107,107,0.22), rgba(255,193,7,0.08));
     }
 
-    /* (已移除) 虚拟摇杆/触控按钮：统一使用键盘控制 */
+    /* Touch controls (mobile). Placed in its own fixed bar BELOW the footer so it won't遮挡游戏画面 */
+    #touchBar{
+      display:none;
+      gap:12px;
+      align-items:stretch;
+      justify-content:space-between;
+      padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+      border:1px solid rgba(255,255,255,0.10);
+      background: rgba(10,14,20,0.50);
+      backdrop-filter: blur(10px);
+      border-radius:18px;
+      box-shadow: 0 16px 40px rgba(0,0,0,.32);
+      touch-action:none;
+      -webkit-user-select:none;
+      user-select:none;
+    }
+    @media (pointer: coarse), (hover: none){
+      #touchBar{ display:flex; }
+    }
+    .pad{
+      display:grid;
+      grid-template-columns:56px 56px 56px;
+      grid-template-rows:56px 56px 56px;
+      gap:10px;
+      align-items:center;
+      justify-items:center;
+    }
+    .tbtn{
+      width:56px; height:56px;
+      border-radius:16px;
+      border:1px solid rgba(255,255,255,.14);
+      background: rgba(11,18,32,.72);
+      box-shadow: 0 10px 22px rgba(0,0,0,.25);
+      color:#e8eef6;
+      display:flex; align-items:center; justify-content:center;
+      font-weight:900;
+      letter-spacing:.4px;
+      touch-action:none;
+    }
+    .tbtn:active{ transform: translateY(1px) scale(0.99); }
+    .tbtn.fire{
+      width:96px; height:96px;
+      border-radius:22px;
+      background: linear-gradient(135deg, rgba(96,165,250,.22), rgba(74,222,128,.18));
+      border-color: rgba(255,255,255,.18);
+      font-size:14px;
+    }
+    .tbtn.pause{
+      width:96px; height:56px;
+      border-radius:16px;
+      font-size:13px;
+      opacity:.95;
+    }
+    .actions{
+      display:flex;
+      flex-direction:column;
+      gap:10px;
+      align-items:flex-end;
+      justify-content:center;
+    }
+    .spacer{ width:56px; height:56px; opacity:0; }
+
+    /* Touch controls are shown only on touch devices (see #touchBar below). */
 
     .start-overlay{
       position:absolute; inset:0;
@@ -204,6 +267,28 @@
         <button class="btn" id="pauseBtn" title="暂停/继续（P）">暂停</button>
         <button class="btn" id="toggleAudioBtn" title="开启/关闭背景音乐">音乐：开</button>
         <button class="btn danger" id="restartBtn">重开</button>
+      </div>
+    </div>
+
+    <!-- Touch controls bar (mobile). Placed BELOW the footer so it won't遮挡游戏画面 -->
+    <div id="touchBar" aria-label="Touch Controls">
+      <div class="pad" aria-label="D-Pad">
+        <div class="spacer"></div>
+        <div id="btnUp" class="tbtn" role="button" aria-label="Up">▲</div>
+        <div class="spacer"></div>
+
+        <div id="btnLeft" class="tbtn" role="button" aria-label="Left">◀</div>
+        <div class="spacer"></div>
+        <div id="btnRight" class="tbtn" role="button" aria-label="Right">▶</div>
+
+        <div class="spacer"></div>
+        <div id="btnDown" class="tbtn" role="button" aria-label="Down">▼</div>
+        <div class="spacer"></div>
+      </div>
+
+      <div class="actions" aria-label="Actions">
+        <div id="btnFire" class="tbtn fire" role="button" aria-label="Fire">开火</div>
+        <div id="btnPause2" class="tbtn pause" role="button" aria-label="Pause">暂停</div>
       </div>
     </div>
   </div>
@@ -912,6 +997,17 @@
       if (k==="KeyR"){ if (down) this.restartPressed=true; }
     }
     setFirePressed(){ this.firePressed=true; }
+    setFireDown(down){
+      if (down && !this._fireDown) this.firePressed = true;
+      this._fireDown = !!down;
+    }
+    setDir(dir, down){
+      const v = !!down;
+      if (dir==="left") this._k.left = v;
+      else if (dir==="right") this._k.right = v;
+      else if (dir==="up") this._k.up = v;
+      else if (dir==="down") this._k.down = v;
+    }
     update(_dt){
       let ax=0, ay=0;
       if (this._k.left) ax-=1;
@@ -1148,6 +1244,50 @@
   const canvas = document.getElementById("game");
   const game = new Game(canvas);
 
+  // Mobile touch controls (D-pad + fire + pause). Shown only on touch devices.
+  (function setupTouchControls(){
+    const isTouch = window.matchMedia && (matchMedia("(pointer: coarse)").matches || matchMedia("(hover: none)").matches);
+    const bar = document.getElementById("touchBar");
+    if (!bar || !isTouch) return;
+
+    const bindHold = (el, onDown, onUp)=>{
+      if (!el) return;
+      let pid = null;
+      el.addEventListener("pointerdown", (e)=>{
+        if (e.pointerType === "mouse") return;
+        e.preventDefault();
+        // allow multi-touch across different buttons
+        pid = e.pointerId;
+        try{ el.setPointerCapture(pid); }catch(_){ }
+        onDown();
+      }, {passive:false});
+      const end = (e)=>{
+        if (pid === null) return;
+        if (e && pid !== e.pointerId) return;
+        pid = null;
+        onUp();
+      };
+      el.addEventListener("pointerup", end, {passive:false});
+      el.addEventListener("pointercancel", end, {passive:false});
+      el.addEventListener("lostpointercapture", ()=>end(), {passive:true});
+    };
+
+    bindHold(document.getElementById("btnUp"),   ()=>game.input.setDir("up", true),    ()=>game.input.setDir("up", false));
+    bindHold(document.getElementById("btnDown"), ()=>game.input.setDir("down", true),  ()=>game.input.setDir("down", false));
+    bindHold(document.getElementById("btnLeft"), ()=>game.input.setDir("left", true),  ()=>game.input.setDir("left", false));
+    bindHold(document.getElementById("btnRight"),()=>game.input.setDir("right", true), ()=>game.input.setDir("right", false));
+    bindHold(document.getElementById("btnFire"), ()=>game.input.setFireDown(true),      ()=>game.input.setFireDown(false));
+
+    const pause2 = document.getElementById("btnPause2");
+    if (pause2){
+      pause2.addEventListener("pointerdown", (e)=>{
+        if (e.pointerType === "mouse") return;
+        e.preventDefault();
+        game.togglePause();
+      }, {passive:false});
+    }
+  })();
+
   const overlay = document.getElementById("startOverlay");
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
@@ -1175,7 +1315,7 @@
     if (audioOn) await game.audio.unlock();
   });
 
-  // (已移除) 虚拟摇杆
+  // Touch controls are available on mobile via #touchBar.
 
 })();
 </script>
