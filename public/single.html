@@ -171,6 +171,7 @@
       </div>
       <div class="stats">
         <div class="pill"><span class="dot green"></span>得分 <b id="score">0</b></div>
+        <div class="pill"><span class="dot green"></span>生命 <b id="hp">4</b>/<b id="hpMax">4</b></div>
         <div class="pill"><span class="dot blue"></span>敌人 <b id="enemies">0</b></div>
         <div class="pill"><span class="dot red"></span>状态 <b id="status">运行中</b></div>
       </div>
@@ -214,6 +215,11 @@
   const CANVAS_SIZE = 512;
   const TILE_SIZE = 16;
   const GRID = CANVAS_SIZE / TILE_SIZE;
+
+  // Gameplay tuning
+  const PLAYER_MAX_HP = 4;          // player must be hit >= 4 times to die
+  const VISION_RADIUS = 160;        // px, circular sight radius for both player & AI
+  const VISION_RADIUS_SQ = VISION_RADIUS * VISION_RADIUS;
 
   const TILE = { EMPTY: 0, BRICK: 1, GRASS: 2, WATER: 3 };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -664,10 +670,19 @@
         if (t.faction === this.owner) continue;
         const bx=this.x-this.r, by=this.y-this.r, bw=this.r*2, bh=this.r*2;
         if (rectsIntersect(bx,by,bw,bh, t.x,t.y,t.w,t.h)) {
-          t.alive = false;
+          // Damage model: player has higher HP; enemies default to 1 HP
+          t.hp = Math.max(0, (t.hp|0) - 1);
+          t.hitFlash = 1;
+
           this.alive = false;
-          audio?.sfxBoom();
-          fx?.burstTank(t.x + t.w/2, t.y + t.h/2);
+
+          if (t.hp <= 0){
+            t.alive = false;
+            audio?.sfxBoom();
+            fx?.burstTank(t.x + t.w/2, t.y + t.h/2);
+          } else {
+            audio?.sfxHit();
+          }
           return;
         }
       }
@@ -699,6 +714,10 @@
       this.speed=110;
       this.color=color;
       this.alive=true;
+
+      // Health
+      this.maxHp = 1;
+      this.hp = this.maxHp;
 
       this.fireCooldown=0;
       this.fireRate=0.38;
@@ -784,6 +803,8 @@
       super("player", x,y, "#4ade80");
       this.speed=135;
       this.fireRate=0.31;
+      this.maxHp = PLAYER_MAX_HP;
+      this.hp = this.maxHp;
     }
     handleInput(dt, map, input, bullets, audio){
       if (!this.alive) return;
@@ -811,11 +832,16 @@
       if (!this.alive) return;
       this.update(dt);
 
+      // AI sight check (cannot 'see' player outside the vision radius)
+      const dx0 = player.x - this.x;
+      const dy0 = player.y - this.y;
+      const canSee = (dx0*dx0 + dy0*dy0) <= VISION_RADIUS_SQ;
+
       this.aiTimer += dt;
       if (this.aiTimer > this.changeInterval){
         this.aiTimer=0;
         this.changeInterval=0.55+Math.random()*0.9;
-        if (Math.random()<0.62){
+        if (Math.random()<0.62 && canSee){
           const dx=player.x-this.x, dy=player.y-this.y;
           this.moveAngle = Math.atan2(dy, dx) + rand(-0.35, 0.35);
         } else {
@@ -837,7 +863,7 @@
       let p=0.007;
       if (diff<0.35) p=0.03;
 
-      if (this.canFire() && Math.random() < p*(dt*60)){
+      if (canSee && this.canFire() && Math.random() < p*(dt*60)){
         this.targetAngle = toP;
         this.angle = angleLerp(this.angle, this.targetAngle, 0.8);
         this.fire(bullets, audio);
@@ -934,6 +960,8 @@
       this.scoreEl = document.getElementById("score");
       this.enemiesEl = document.getElementById("enemies");
       this.statusEl = document.getElementById("status");
+      this.hpEl = document.getElementById("hp");
+      this.hpMaxEl = document.getElementById("hpMax");
 
       this.tSec = 0;
       this.reset();
@@ -973,6 +1001,10 @@
       this.scoreEl.textContent = String(this.score);
       this.enemiesEl.textContent = String(this.enemies.filter(e=>e.alive).length);
       this.statusEl.textContent = this.gameOver ? "失败" : (this.paused ? "暂停" : "运行中");
+      if (this.player){
+        this.hpEl.textContent = String(Math.max(0, this.player.hp|0));
+        this.hpMaxEl.textContent = String(this.player.maxHp|0);
+      }
     }
 
     spawnEnemy(){
@@ -1046,9 +1078,29 @@
 
       this.map.draw(ctx, this.tSec);
 
+      const pcx = this.player.x + this.player.w/2;
+      const pcy = this.player.y + this.player.h/2;
+
       this.player.draw(ctx);
-      for (const e of this.enemies) e.draw(ctx);
+      for (const e of this.enemies){
+        if (!e.alive) continue;
+        const ecx = e.x + e.w/2;
+        const ecy = e.y + e.h/2;
+        const dx = ecx - pcx;
+        const dy = ecy - pcy;
+        if (dx*dx + dy*dy <= VISION_RADIUS_SQ) e.draw(ctx);
+      }
       for (const b of this.bullets) b.draw(ctx);
+
+      // Vision circle (helps players feel the sight range)
+      ctx.save();
+      ctx.globalAlpha = 0.55;
+      ctx.strokeStyle = "rgba(255,255,255,0.16)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(pcx, pcy, VISION_RADIUS, 0, Math.PI*2);
+      ctx.stroke();
+      ctx.restore();
 
       this.map.drawGrassOverlay(ctx);
       this.fx.draw(ctx);

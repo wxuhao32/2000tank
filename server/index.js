@@ -25,6 +25,8 @@ const BULLET_DAMAGE = 34;
 const FIRE_COOLDOWN = 0.28; // seconds
 const RESPAWN_TIME = 2.5;   // seconds
 
+const PLAYER_MAX_HEALTH = 136; // >= 4 hits to kill with BULLET_DAMAGE=34
+
 const app = express();
 app.use(express.static(path.join(__dirname, "..", "public"), {
   setHeaders(res, filePath){
@@ -222,7 +224,7 @@ function spawnPlayer(room, player){
   const pos = sp[team][slot];
   player.x = pos.x;
   player.y = pos.y;
-  player.health = 100;
+  player.health = PLAYER_MAX_HEALTH;
   player.alive = true;
   player.respawn = 0;
   player.fireCd = 0;
@@ -484,7 +486,7 @@ io.on("connection", (socket)=>{
       team,
       x: 0, y: 0,
       angle: 0,
-      health: 100,
+      health: PLAYER_MAX_HEALTH,
       alive: true,
       respawn: 0,
       fireCd: 0,

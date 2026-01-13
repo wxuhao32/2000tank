@@ -10,6 +10,10 @@ const TILE_SIZE = 16;
 
 const TILE = { EMPTY:0, BRICK:1, WATER:2, GRASS:3 };
 
+// Sight / fog-of-war: enemies outside radius are not rendered (bullets are always visible)
+const VISION_RADIUS = 160;
+const VISION_RADIUS_SQ = VISION_RADIUS * VISION_RADIUS;
+
 const cv = document.getElementById("cv");
 const ctx = cv.getContext("2d");
 ctx.imageSmoothingEnabled = false;
@@ -668,9 +672,16 @@ class NetClient {
       bullets = (s.b.bullets || s.a.bullets || []);
     }
 
-    // draw remote players first
+    // Local center for vision checks
+    const lc = this.local ? {x:this.local.x, y:this.local.y} : (players.find(p=>p.id===this.playerId) || null);
+    const lcx = lc ? lc.x : CANVAS_SIZE/2;
+    const lcy = lc ? lc.y : CANVAS_SIZE/2;
+
+    // draw remote players first (only if within vision radius)
     for (const p of players){
       if (p.id===this.playerId) continue;
+      if (!p.alive) continue;
+      if (dist2(p.x,p.y,lcx,lcy) > VISION_RADIUS_SQ) continue;
       drawTank(ctx,p,false);
     }
 
@@ -679,9 +690,19 @@ class NetClient {
       drawTank(ctx,this.local,true);
     }
 
-    // bullets
+    // bullets (always visible, even outside vision)
     for (const b of bullets) drawBullet(ctx,b);
     for (const b of this.predBullets) drawBullet(ctx,b);
+
+    // Vision circle overlay
+    ctx.save();
+    ctx.globalAlpha = 0.6;
+    ctx.strokeStyle = "rgba(255,255,255,0.16)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(lcx, lcy, VISION_RADIUS, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
 
     // grass overlay
     this.map.drawGrass(ctx);
@@ -729,6 +750,7 @@ class NetClient {
       leftHud.innerHTML = `
         <div><b>房间：</b>${this.roomId||"-"}</div>
         <div><b>我的阵营：</b>${teamName}</div>
+        <div><b>我的生命：</b>${me ? Math.max(0, me.health|0) : '-'}</div>
         <div><b>比分：</b>蓝 ${scores[0]||0} : 红 ${scores[1]||0}（先到 ${this.targetScore}）</div>
         <div><b>延迟：</b>${ping} ms</div>
         <div style="margin-top:8px"><span class="muted">玩家列表</span></div>
