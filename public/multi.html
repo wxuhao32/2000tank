@@ -63,8 +63,8 @@
       display:none;
     }
     canvas{
-      /* keep room for touch controls on small-height screens */
-      width:min(92vw, 70vh, 640px);
+      /* Fit within BOTH width and height on short mobile screens */
+      width:min(92vw, 60vh, 640px);
       height:auto;
       image-rendering: pixelated;
       border-radius:18px;
@@ -76,7 +76,7 @@
 
     /* Touch controls live in a dedicated bar BELOW the canvas (won't cover gameplay). */
     #touchBar{
-      width:min(92vw, 70vh, 640px);
+      width:min(92vw, 60vh, 640px);
       display:none;
       gap:12px;
       align-items:stretch;
@@ -94,6 +94,8 @@
       #touchBar{ display:flex; }
       /* Hide PC-only hint on touch devices */
       #topbar .muted{ display:none; }
+      /* Hide verbose HUD boxes on phones to avoid eating vertical space */
+      #hud{ display:none; }
     }
     .pad{
       display:grid;

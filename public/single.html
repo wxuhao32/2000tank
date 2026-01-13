@@ -75,8 +75,10 @@
 
     .stage{ display:flex; align-items:center; justify-content:center; position:relative; min-height:0; }
     canvas#game{
-      width: min(92vw, 512px);
-      height: min(92vw, 512px);
+      /* Fit within BOTH width and height on short mobile screens.
+         60vh leaves room for footer + touch controls without clipping gameplay. */
+      width: min(92vw, 60vh, 512px);
+      height: auto;
       aspect-ratio: 1/1;
       border-radius: 18px;
       border: 1px solid rgba(255,255,255,0.12);
@@ -137,6 +139,23 @@
     }
     @media (pointer: coarse), (hover: none){
       #touchBar{ display:flex; }
+      /* On phones, hide desktop keyboard legend to free vertical space */
+      .footer .hint{ display:none; }
+    }
+
+    /* On touch devices, hide the PC keyboard hint to save vertical space. */
+    @media (pointer: coarse), (hover: none){
+      .footer .hint{ display:none; }
+    }
+
+    /* Make touch controls more compact on very small screens */
+    @media (max-width: 420px){
+      .pad{ grid-template-columns:48px 48px 48px; grid-template-rows:48px 48px 48px; gap:8px; }
+      .tbtn{ width:48px; height:48px; border-radius:14px; }
+      .spacer{ width:48px; height:48px; }
+      .tbtn.fire{ width:88px; height:88px; border-radius:20px; }
+      .tbtn.pause{ width:88px; height:52px; }
+      #touchBar{ padding:8px 10px calc(8px + env(safe-area-inset-bottom)); }
     }
     .pad{
       display:grid;
@@ -181,6 +200,19 @@
     }
     .spacer{ width:56px; height:56px; opacity:0; }
 
+    /* Extra-compact layout for very small phones */
+    @media (max-width: 420px){
+      .pad{
+        grid-template-columns:48px 48px 48px;
+        grid-template-rows:48px 48px 48px;
+        gap:8px;
+      }
+      .tbtn{ width:48px; height:48px; border-radius:14px; }
+      .tbtn.fire{ width:88px; height:88px; border-radius:20px; }
+      .tbtn.pause{ width:88px; height:48px; border-radius:14px; }
+      .spacer{ width:48px; height:48px; }
+    }
+
     /* Touch controls are shown only on touch devices (see #touchBar below). */
 
     .start-overlay{
@@ -207,6 +239,14 @@
     @media (max-width: 560px){
       .app{ padding:12px 12px calc(12px + env(safe-area-inset-bottom)); }
       .topbar, .footer{ border-radius:16px; }
+    }
+
+    /* Extra compact touch layout for very small screens */
+    @media (max-width: 420px){
+      .pad{ grid-template-columns:48px 48px 48px; grid-template-rows:48px 48px 48px; gap:8px; }
+      .tbtn{ width:48px; height:48px; border-radius:14px; }
+      .tbtn.fire{ width:84px; height:84px; border-radius:20px; }
+      .tbtn.pause{ width:84px; height:48px; }
     }
   
   .homeLink{
