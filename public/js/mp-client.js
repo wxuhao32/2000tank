@@ -43,11 +43,10 @@ function dist2(ax,ay,bx,by){ const dx=ax-bx, dy=ay-by; return dx*dx+dy*dy; }
 
 function parseQuery(){
   const p = new URLSearchParams(location.search);
-  return {
-    mode: (p.get("mode")||"quick"),
-    room: (p.get("room")||"").trim().toUpperCase(),
-    name: (p.get("name")||"玩家").trim().slice(0,16) || "玩家"
-  };
+  const mode = String(p.get("mode") || "quick").trim().toLowerCase();
+  const room = String(p.get("room") || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);
+  const name = (String(p.get("name") || "玩家").trim().slice(0,16) || "玩家");
+  return { mode, room, name };
 }
 
 class Input {
@@ -61,10 +60,18 @@ class Input {
     window.addEventListener("keydown", (e)=>this.onKey(e,true), {passive:false});
     window.addEventListener("keyup", (e)=>this.onKey(e,false), {passive:false});
 
+    // Avoid stuck movement when tab loses focus
+    window.addEventListener("blur", ()=>this.reset());
+
     canvas.addEventListener("pointermove", (e)=>this.onPointerMove(e), {passive:true});
-    canvas.addEventListener("pointerdown", (e)=>this.onPointerDown(e), {passive:true});
-    canvas.addEventListener("pointerup", (e)=>this.onPointerUp(e), {passive:true});
+    canvas.addEventListener("pointerdown", (e)=>this.onPointerDown(e), {passive:false});
+    canvas.addEventListener("pointerup", (e)=>this.onPointerUp(e), {passive:false});
     canvas.addEventListener("contextmenu", (e)=>e.preventDefault());
+  }
+  reset(){
+    this._k = {up:false,down:false,left:false,right:false};
+    this._fireDown = false;
+    this._firePressed = false;
   }
   onKey(e,down){
     const k=e.code;
@@ -96,6 +103,8 @@ class Input {
   }
   onPointerDown(e){
     if (e.pointerType!=="mouse") return;
+    // prevent text selection / drag behaviors on some browsers
+    e.preventDefault();
     if (e.button===0){
       if (!this._fireDown) this._firePressed = true;
       this._fireDown = true;
@@ -366,6 +375,14 @@ class NetClient {
 
     this._lastFrame = performance.now();
 
+    this.paused = false;
+    window.addEventListener("keydown", (e)=>{
+      if (e.code==="KeyP" || e.code==="Escape"){
+        e.preventDefault();
+        this.togglePause();
+      }
+    }, {passive:false});
+
     this._bindSocket();
     this._loop();
     this._sendLoop();
@@ -382,6 +399,9 @@ class NetClient {
       this.connected = false;
       this._showMsg("已断开连接", "返回主页可重新进入。");
       leftHud.textContent = "已断开。";
+    });
+    this.socket.on("joinInfo", (m)=>{
+      this._toast(String(m||""));
     });
     this.socket.on("joinError", (m)=>{
       this._showMsg("无法加入房间", String(m||"未知错误"));
@@ -430,12 +450,13 @@ class NetClient {
         const me = snap.players.find(p=>p.id===this.playerId);
         if (me){
           const d = Math.sqrt(dist2(this.local.x,this.local.y,me.x,me.y));
-          if (d>22){
+          if (d>32){
+            // big desync: snap
             this.local.x = me.x; this.local.y = me.y;
-          } else if (d>2){
-            // gentle pull
-            this.local.x = lerp(this.local.x, me.x, 0.18);
-            this.local.y = lerp(this.local.y, me.y, 0.18);
+          } else if (d>6){
+            // small desync: very gentle correction to avoid jitter
+            this.local.x = lerp(this.local.x, me.x, 0.08);
+            this.local.y = lerp(this.local.y, me.y, 0.08);
           }
           this.local.health = me.health;
           this.local.alive = me.alive;
@@ -451,6 +472,27 @@ class NetClient {
     });
   }
 
+
+  togglePause(){
+    this.paused = !this.paused;
+    if (this.paused){
+      // Clear inputs to avoid 'stuck key' / drifting while paused
+      if (typeof this.input.reset === 'function') this.input.reset();
+    }
+  }
+
+  _toast(msg){
+    const s = String(msg||'').trim();
+    if (!s) return;
+    if (this._stickyMsg) return;
+    msgBox.style.display = 'block';
+    msgBox.innerHTML = `<div class="muted" style="line-height:1.5">${escapeHtml(s)}</div>`;
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(()=>{
+      if (!this._stickyMsg) msgBox.style.display = 'none';
+    }, 1800);
+  }
+
   _serverNow(){
     return Date.now() + this.offset;
   }
@@ -458,24 +500,24 @@ class NetClient {
   _sendLoop(){
     // Send input at 60Hz (lightweight, state-based)
     setInterval(()=>{
+      if (this.paused) return;
       if (!this.connected || !this.playerId) return;
       if (!this.local) return;
 
       const st = this.input.peek();
       const firePressed = this.input.consumeFirePressed();
-      st.firePressed = firePressed;
       const aimAngle = Math.atan2(st.aimY - this.local.y, st.aimX - this.local.x);
       const payload = {
         seq: ++this.seq,
         up: !!st.up, down: !!st.down, left: !!st.left, right: !!st.right,
         fire: !!st.fire,
-        firePressed: !!st.firePressed,
+        firePressed: !!firePressed,
         aim: aimAngle
       };
       this.socket.emit("input", payload);
 
       // cosmetic immediate fire for responsiveness
-      if (st.firePressed && this.local.alive){
+      if (firePressed && this.local.alive){
         this._spawnPredBullet(this.local.x, this.local.y, aimAngle, this.local.team);
       }
     }, 1000/60);
@@ -494,8 +536,6 @@ class NetClient {
 
     // update aim follows mouse; angle is visual for local
     const st = this.input.peek();
-      const firePressed = this.input.consumeFirePressed();
-      st.firePressed = firePressed;
     const aimAngle = Math.atan2(st.aimY - this.local.y, st.aimX - this.local.x);
     this.local.angle = aimAngle;
 
@@ -544,12 +584,11 @@ class NetClient {
       return true;
     };
 
-    // axis separation
-    if (tryMove(p.x+dx, p.y)) p.x += dx;
-    if (tryMove(p.x, p.y+dy)) p.y += dy;
-
-    p.x = clamp(p.x, 14, CANVAS_SIZE-14);
-    p.y = clamp(p.y, 14, CANVAS_SIZE-14);
+    // axis separation (match server)
+    const nx = clamp(p.x + dx, 14, CANVAS_SIZE-14);
+    if (tryMove(nx, p.y)) p.x = nx;
+    const ny = clamp(p.y + dy, 14, CANVAS_SIZE-14);
+    if (tryMove(p.x, ny)) p.y = ny;
   }
 
   _stepPredBullets(dt){
@@ -573,9 +612,10 @@ class NetClient {
     const now = performance.now();
     const dt = clamp((now - this._lastFrame)/1000, 0, 1/15);
     this._lastFrame = now;
-
-    if (this.map) this._stepPred(dt);
-    this._stepPredBullets(dt);
+    if (!this.paused){
+      if (this.map) this._stepPred(dt);
+      this._stepPredBullets(dt);
+    }
 
     this._render();
   }
@@ -650,6 +690,18 @@ class NetClient {
     ctx.globalAlpha = 0.25;
     ctx.drawImage(_vignette,0,0);
     ctx.globalAlpha = 1;
+
+    if (this.paused){
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(0,0,CANVAS_SIZE,CANVAS_SIZE);
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.font = "900 22px ui-sans-serif, system-ui, -apple-system, Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("已暂停", CANVAS_SIZE/2, CANVAS_SIZE/2 - 6);
+      ctx.font = "14px ui-sans-serif, system-ui, -apple-system, Arial";
+      ctx.fillStyle = "rgba(255,255,255,0.78)";
+      ctx.fillText("按 P / Esc 继续", CANVAS_SIZE/2, CANVAS_SIZE/2 + 18);
+    }
   }
 
   _uiLoop(){
@@ -689,7 +741,7 @@ class NetClient {
       `;
 
       rightHud.innerHTML = `
-        <div><b>操作：</b>WASD / 鼠标左键</div>
+        <div><b>操作：</b>方向键/WASD 移动 · 鼠标左键开火 · P 暂停</div>
         <div class="muted" style="margin-top:8px">
           提示：如发现卡顿，通常是浏览器后台限帧或机器性能过低；游戏逻辑在服务器固定 tick 运行，客户端仅插值渲染。
         </div>
@@ -698,6 +750,7 @@ class NetClient {
   }
 
   _showMsg(title, body){
+    this._stickyMsg = true;
     msgBox.style.display = "block";
     msgBox.innerHTML = `<div style="font-weight:800;font-size:16px;margin-bottom:6px">${escapeHtml(title)}</div>
     <div class="muted" style="line-height:1.5">${escapeHtml(body)}</div>`;

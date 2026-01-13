@@ -193,6 +193,7 @@ function createRoom(roomId){
   return {
     id: roomId,
     createdAt: nowMs(),
+    lastActive: nowMs(),
     tiles,
     players: new Map(), // socketId -> player
     bullets: [],
@@ -295,7 +296,7 @@ function stepRoom(room){
     moveWithCollision(room, p, mx, my);
 
     // fire on edge OR held if server decides; we use firePressed to avoid flood
-    const wantsFire = !!inp.firePressed || (!!inp.fire && (room._tick % 6 === 0)); // allow holding but throttled
+    const wantsFire = !!inp.firePressed || !!inp.fire;
     if (wantsFire && p.fireCd <= 0){
       p.fireCd = FIRE_COOLDOWN;
       const bx = p.x + Math.cos(p.angle) * 14;
@@ -384,7 +385,9 @@ function getOrCreateRoom(roomId){
   if (!rooms.has(roomId)){
     rooms.set(roomId, createRoom(roomId));
   }
-  return rooms.get(roomId);
+  const r = rooms.get(roomId);
+  if (r) r.lastActive = nowMs();
+  return r;
 }
 
 function findQuickRoom(){
@@ -399,9 +402,14 @@ function findQuickRoom(){
 }
 
 function cleanupRooms(){
+  const t = nowMs();
+  const TTL = 600000;
   for (const [id, r] of rooms.entries()){
     if (r.players.size === 0){
-      rooms.delete(id);
+      // keep empty rooms for a while to support reconnect / late join
+      if ((t - (r.lastActive||r.createdAt||t)) > TTL){
+        rooms.delete(id);
+      }
     }
   }
 }
@@ -415,7 +423,7 @@ io.on("connection", (socket)=>{
   socket.on("join", (req)=>{
     if (socket.data.joined) return;
 
-    const mode = String(req?.mode || "quick");
+    const mode = String(req?.mode || "quick").trim().toLowerCase();
     const name = safeName(req?.name);
     let roomId = String(req?.room || "").trim().toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,10);
 
@@ -437,10 +445,13 @@ io.on("connection", (socket)=>{
         return;
       }
       if (!rooms.has(roomId)){
-        socket.emit("joinError", "房间不存在。");
-        return;
+        // Be more robust: allow creating a room when joining by id.
+        // Prevents false 'room not found' due to reconnect / cleanup / cold start.
+        room = getOrCreateRoom(roomId);
+        socket.emit("joinInfo", "房间不存在，已为你创建新房间。请让好友加入同一房间号即可联机。");
+      } else {
+        room = rooms.get(roomId);
       }
-      room = rooms.get(roomId);
     } else { // quick
       room = findQuickRoom();
       if (!room){
@@ -482,6 +493,7 @@ io.on("connection", (socket)=>{
       lastSeq: 0
     };
     room.players.set(socket.id, player);
+    room.lastActive = nowMs();
     spawnPlayer(room, player);
 
     socket.join(roomId);
@@ -500,6 +512,7 @@ io.on("connection", (socket)=>{
     if (!roomId) return;
     const room = rooms.get(roomId);
     if (!room) return;
+    room.lastActive = nowMs();
     const p = room.players.get(socket.id);
     if (!p) return;
 
@@ -532,8 +545,10 @@ io.on("connection", (socket)=>{
     if (!roomId) return;
     const room = rooms.get(roomId);
     if (!room) return;
+    room.lastActive = nowMs();
 
     room.players.delete(socket.id);
+    room.lastActive = nowMs();
     // room cleans up in periodic sweep
   });
 });

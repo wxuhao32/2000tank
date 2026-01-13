@@ -118,82 +118,7 @@
       background: linear-gradient(135deg, rgba(255,107,107,0.22), rgba(255,193,7,0.08));
     }
 
-    /* Controls overlay */
-    .controls{
-      position:absolute;
-      inset:0;
-      pointer-events:none;
-    }
-
-    /* 高透明度虚拟摇杆 */
-    .joystick{
-      position:absolute;
-      left: 14px;
-      bottom: 14px;
-      width: 172px;
-      height: 172px;
-      pointer-events:auto;
-      touch-action:none;
-      display:none; /* will be enabled */
-      filter: drop-shadow(0 18px 28px rgba(0,0,0,0.35));
-    }
-    .joy-base, .joy-stick{
-      position:absolute; left:50%; top:50%;
-      border-radius:999px;
-      transform: translate(-50%, -50%);
-      backdrop-filter: blur(8px);
-    }
-    .joy-base{
-      width: 172px; height: 172px;
-      background: radial-gradient(circle at 30% 30%,
-        rgba(255,255,255,0.10),
-        rgba(255,255,255,0.03));
-      border: 1px solid rgba(255,255,255,0.10);
-      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.30);
-      opacity: 0.38; /* high transparency */
-    }
-    .joy-stick{
-      width: 66px; height: 66px;
-      background: radial-gradient(circle at 30% 30%,
-        rgba(255,255,255,0.18),
-        rgba(255,255,255,0.06));
-      border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.26);
-      opacity: 0.62;
-    }
-    .joy-ring{
-      position:absolute; left:50%; top:50%;
-      width: 124px; height:124px;
-      border-radius:999px;
-      transform: translate(-50%,-50%);
-      border: 1px dashed rgba(255,255,255,0.10);
-      opacity: 0.22;
-    }
-
-    .fire-btn{
-      position:absolute;
-      right: 14px;
-      bottom: 22px;
-      width: 98px;
-      height: 98px;
-      border-radius:999px;
-      pointer-events:auto;
-      touch-action:none;
-      display:none;
-      background: radial-gradient(circle at 35% 35%,
-        rgba(255,107,107,0.22),
-        rgba(255,107,107,0.10));
-      border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.25);
-      color: rgba(255,255,255,0.88);
-      font-weight: 950;
-      letter-spacing: 1px;
-      display:flex;
-      align-items:center;
-      justify-content:center;
-      opacity: 0.55;
-    }
-    .fire-btn:active { transform: translateY(1px) scale(0.99); opacity: 0.72; }
+    /* (已移除) 虚拟摇杆/触控按钮：统一使用键盘控制 */
 
     .start-overlay{
       position:absolute; inset:0;
@@ -241,7 +166,7 @@
         <div class="logo" aria-hidden="true"></div>
         <div style="min-width:0">
           <div class="title">复古坦克大战</div>
-          <div class="sub">Modern FX · High-Transparent Joystick · Audio</div>
+          <div class="sub">Modern FX · Keyboard / Mouse · Audio</div>
         </div>
       </div>
       <div class="stats">
@@ -254,15 +179,6 @@
     <div class="stage">
       <canvas id="game" width="512" height="512"></canvas>
 
-      <div class="controls">
-        <div class="joystick" id="joystick">
-          <div class="joy-base"></div>
-          <div class="joy-ring"></div>
-          <div class="joy-stick" id="joyStick"></div>
-        </div>
-        <div class="fire-btn" id="fireBtn">FIRE</div>
-      </div>
-
       <div class="start-overlay" id="startOverlay">
         <div class="start-card">
           <h2>点击开始</h2>
@@ -271,7 +187,7 @@
             背景音乐请放到 <span class="kbd">audio/音乐.mp3</span>（可选）。
           </p>
           <div class="start-row">
-            <span class="tiny">手机：摇杆移动/转向 · FIRE 开火</span>
+            <span class="tiny">提示：<span class="kbd">P</span> 暂停 / 继续</span>
             <button class="btn primary" id="startBtn">开始游戏</button>
           </div>
         </div>
@@ -280,11 +196,11 @@
 
     <div class="footer">
       <div class="hint">
-        桌面：<span class="kbd">方向键</span> 移动/转向，<span class="kbd">Space</span> 开火，<span class="kbd">R</span> 重开<br/>
-        手机：左下高透明摇杆 360° 丝滑转向，右下 FIRE 开火
+        <div>桌面：<span class="kbd">方向键</span>/<span class="kbd">WASD</span> 移动，<span class="kbd">鼠标左键</span>/<span class="kbd">Space</span> 开火</div>
+        <div><span class="kbd">P</span> 暂停，<span class="kbd">R</span> 重开</div>
       </div>
       <div class="btns">
-        <button class="btn" id="toggleJoystickBtn" title="显示/隐藏虚拟摇杆（便于桌面调试）">摇杆：开</button>
+        <button class="btn" id="pauseBtn" title="暂停/继续（P）">暂停</button>
         <button class="btn" id="toggleAudioBtn" title="开启/关闭背景音乐">音乐：开</button>
         <button class="btn danger" id="restartBtn">重开</button>
       </div>
@@ -931,35 +847,37 @@
 
   class Input {
     constructor(){
-      this.axisX=0; this.axisY=0;
-      this._k={left:false,right:false,up:false,down:false};
-      this.firePressed=false; this._fireDown=false;
-      this.restartPressed=false;
+      this.axisX = 0;
+      this.axisY = 0;
+      this._k = {left:false,right:false,up:false,down:false};
+      this.firePressed = false;
+      this._fireDown = false;
+      this.restartPressed = false;
 
-      this.joyActive=false;
-      this.joyVec={x:0,y:0};
-      this.joySmooth={x:0,y:0};
-
-      window.addEventListener("keydown", (e)=>this.onKey(e,true));
-      window.addEventListener("keyup", (e)=>this.onKey(e,false));
+      window.addEventListener("keydown", (e)=>this.onKey(e,true), {passive:false});
+      window.addEventListener("keyup", (e)=>this.onKey(e,false), {passive:false});
+      // Avoid stuck keys when tab loses focus
+      window.addEventListener("blur", ()=>{
+        this._k = {left:false,right:false,up:false,down:false};
+        this._fireDown = false;
+        this.firePressed = false;
+      });
     }
     onKey(e,down){
       const k=e.code;
-
-      // Prevent scroll / page navigation for gameplay keys
       if ([
         "ArrowLeft","ArrowRight","ArrowUp","ArrowDown",
         "KeyW","KeyA","KeyS","KeyD",
         "Space","KeyR"
       ].includes(k)) e.preventDefault();
 
-      // Movement: WASD (primary) + Arrow keys (backup)
+      // Movement: Arrow keys (primary) + WASD (secondary)
       if (k==="ArrowLeft" || k==="KeyA") this._k.left=down;
       if (k==="ArrowRight" || k==="KeyD") this._k.right=down;
       if (k==="ArrowUp" || k==="KeyW") this._k.up=down;
       if (k==="ArrowDown" || k==="KeyS") this._k.down=down;
 
-      // Fire: keep Space as backup (mouse left click is handled on canvas)
+      // Fire: Space as backup (mouse left click handled on canvas)
       if (k==="Space"){
         if (down && !this._fireDown) this.firePressed=true;
         this._fireDown=down;
@@ -967,114 +885,18 @@
 
       if (k==="KeyR"){ if (down) this.restartPressed=true; }
     }
-    setJoystick(x,y){ this.joyVec.x=x; this.joyVec.y=y; }
     setFirePressed(){ this.firePressed=true; }
-    update(dt){
-      let kx=0, ky=0;
-      if (this._k.left) kx-=1;
-      if (this._k.right) kx+=1;
-      if (this._k.up) ky-=1;
-      if (this._k.down) ky+=1;
-
+    update(_dt){
       let ax=0, ay=0;
-      if (this.joyActive){
-        const s = 1 - Math.pow(0.00035, dt);
-        this.joySmooth.x = lerp(this.joySmooth.x, this.joyVec.x, s);
-        this.joySmooth.y = lerp(this.joySmooth.y, this.joyVec.y, s);
-        ax = this.joySmooth.x; ay = this.joySmooth.y;
-      } else {
-        this.joySmooth.x = lerp(this.joySmooth.x, 0, 1 - Math.pow(0.0006, dt));
-        this.joySmooth.y = lerp(this.joySmooth.y, 0, 1 - Math.pow(0.0006, dt));
-        ax = kx; ay = ky;
-      }
-      const mag=Math.hypot(ax,ay);
+      if (this._k.left) ax-=1;
+      if (this._k.right) ax+=1;
+      if (this._k.up) ay-=1;
+      if (this._k.down) ay+=1;
+      const mag = Math.hypot(ax,ay);
       if (mag>1){ ax/=mag; ay/=mag; }
       this.axisX=ax; this.axisY=ay;
     }
     endFrame(){ this.firePressed=false; this.restartPressed=false; }
-  }
-
-  class MobileControls {
-    constructor(input){
-      this.input=input;
-      this.joystick=document.getElementById("joystick");
-      this.joyStick=document.getElementById("joyStick");
-      this.fireBtn=document.getElementById("fireBtn");
-
-      this.visible=false;
-      this.center={x:0,y:0};
-      this.maxR=56;
-      this._joyPid=null;
-      this._firePid=null;
-
-      this.autoEnable();
-      window.addEventListener("resize", ()=>this.recalc());
-      this.bind();
-      this.recalc();
-    }
-
-    autoEnable(){
-      const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
-      const isSmall = Math.min(window.innerWidth, window.innerHeight) <= 820;
-      this.setVisible(isTouch || isSmall);
-    }
-    setVisible(on){
-      this.visible = on;
-      this.joystick.style.display = on ? "block" : "none";
-      this.fireBtn.style.display = on ? "flex" : "none";
-    }
-    recalc(){
-      const r = this.joystick.getBoundingClientRect();
-      this.center.x = r.left + r.width/2;
-      this.center.y = r.top + r.height/2;
-    }
-    bind(){
-      const joy=this.joystick;
-      joy.addEventListener("pointerdown", (e)=>{
-        this._joyPid = e.pointerId;
-        joy.setPointerCapture(e.pointerId);
-        this.input.joyActive = true;
-        this.recalc();
-        this.onJoyMove(e);
-      });
-      joy.addEventListener("pointermove", (e)=>{
-        if (this._joyPid !== e.pointerId) return;
-        this.onJoyMove(e);
-      });
-      const endJoy = (e)=>{
-        if (this._joyPid !== e.pointerId) return;
-        this._joyPid=null;
-        this.input.joyActive=false;
-        this.input.setJoystick(0,0);
-        this.setStickPos(0,0);
-      };
-      joy.addEventListener("pointerup", endJoy);
-      joy.addEventListener("pointercancel", endJoy);
-
-      const fire=this.fireBtn;
-      fire.addEventListener("pointerdown", (e)=>{
-        this._firePid = e.pointerId;
-        fire.setPointerCapture(e.pointerId);
-        this.input.setFirePressed();
-      });
-      const endFire=(e)=>{ if (this._firePid !== e.pointerId) return; this._firePid=null; };
-      fire.addEventListener("pointerup", endFire);
-      fire.addEventListener("pointercancel", endFire);
-    }
-    onJoyMove(e){
-      const dx=e.clientX - this.center.x;
-      const dy=e.clientY - this.center.y;
-      const dist=Math.hypot(dx,dy);
-      const r=Math.min(this.maxR, dist);
-      const nx=dist>0.001 ? dx/dist : 0;
-      const ny=dist>0.001 ? dy/dist : 0;
-      const s=r/this.maxR;
-      this.input.setJoystick(nx*s, ny*s);
-      this.setStickPos(nx*r, ny*r);
-    }
-    setStickPos(x,y){
-      this.joyStick.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
-    }
   }
 
   class Game {
@@ -1088,9 +910,18 @@
       this.vignette = this.ctx.createRadialGradient(CANVAS_SIZE/2, CANVAS_SIZE/2, 90, CANVAS_SIZE/2, CANVAS_SIZE/2, 380);
       this.vignette.addColorStop(0, "rgba(0,0,0,0)");
       this.vignette.addColorStop(1, "rgba(0,0,0,0.32)");
-      this.scanAlpha = 0.03; // lower scanline intensity to reduce perceived flicker
-this.map = new TileMap(GRID, GRID);
+      // 移除扫描线效果（会在部分显示器/缩放下产生一条明显的高亮横线）
+      this.scanAlpha = 0;
+      this.map = new TileMap(GRID, GRID);
       this.input = new Input();
+
+      this.paused = false;
+      window.addEventListener("keydown", (e)=>{
+        if (e.code==="KeyP" || e.code==="Escape"){
+          e.preventDefault();
+          this.togglePause();
+        }
+      }, {passive:false});
 
       // PC controls: mouse left-click fires (avoid touch to not interfere with mobile)
       this.canvas.addEventListener("pointerdown", (e)=>{
@@ -1099,7 +930,6 @@ this.map = new TileMap(GRID, GRID);
       this.canvas.addEventListener("contextmenu", (e)=>e.preventDefault());
       this.audio = new AudioManager();
       this.fx = new FX();
-      this.mobile = new MobileControls(this.input);
 
       this.scoreEl = document.getElementById("score");
       this.enemiesEl = document.getElementById("enemies");
@@ -1124,13 +954,25 @@ this.map = new TileMap(GRID, GRID);
       this.maxEnemies = 4;
       this.score=0;
       this.gameOver=false;
+      this.paused=false;
       this.updateHUD();
+      if (typeof this.onPauseChange === "function") this.onPauseChange(this.paused);
+    }
+
+    togglePause(){
+      if (this.gameOver) return;
+      this.paused = !this.paused;
+      // Clear one-frame inputs so恢复时不会误触
+      this.input.firePressed = false;
+      this.input.restartPressed = false;
+      this.updateHUD();
+      if (typeof this.onPauseChange === "function") this.onPauseChange(this.paused);
     }
 
     updateHUD(){
       this.scoreEl.textContent = String(this.score);
       this.enemiesEl.textContent = String(this.enemies.filter(e=>e.alive).length);
-      this.statusEl.textContent = this.gameOver ? "失败" : "运行中";
+      this.statusEl.textContent = this.gameOver ? "失败" : (this.paused ? "暂停" : "运行中");
     }
 
     spawnEnemy(){
@@ -1145,8 +987,14 @@ this.map = new TileMap(GRID, GRID);
     loop(ts){
       const dt = clamp((ts - this.lastTs)/1000, 0, 0.05);
       this.lastTs = ts;
-      this.tSec += dt;
-      this.update(dt);
+      if (this.input.restartPressed) {
+        this.paused = false;
+        this.reset();
+      }
+      if (!this.paused){
+        this.tSec += dt;
+        this.update(dt);
+      }
       this.render();
       this.input.endFrame();
       requestAnimationFrame((t)=>this.loop(t));
@@ -1208,10 +1056,7 @@ this.map = new TileMap(GRID, GRID);
       ctx.fillStyle = this.vignette;
       ctx.fillRect(0,0,CANVAS_SIZE,CANVAS_SIZE);
 
-      ctx.globalAlpha = this.scanAlpha;
-      ctx.fillStyle = "rgba(255,255,255,1)";
-      for (let y=0;y<CANVAS_SIZE;y+=4) ctx.fillRect(0,y, CANVAS_SIZE, 1);
-      ctx.globalAlpha = 1;
+      // (已移除) 扫描线效果
 
       if (this.fx.flash > 0) {
         ctx.globalAlpha = 0.28 * this.fx.flash;
@@ -1232,6 +1077,18 @@ this.map = new TileMap(GRID, GRID);
         ctx.fillText("按 R 或 点击重开", CANVAS_SIZE/2, CANVAS_SIZE/2 + 22);
       }
 
+      if (!this.gameOver && this.paused){
+        ctx.fillStyle = "rgba(0,0,0,0.45)";
+        ctx.fillRect(0,0,CANVAS_SIZE,CANVAS_SIZE);
+        ctx.fillStyle = "rgba(255,255,255,0.92)";
+        ctx.font = "900 22px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("已暂停", CANVAS_SIZE/2, CANVAS_SIZE/2 - 6);
+        ctx.font = "14px system-ui, sans-serif";
+        ctx.fillStyle = "rgba(255,255,255,0.78)";
+        ctx.fillText("按 P / Esc 继续", CANVAS_SIZE/2, CANVAS_SIZE/2 + 18);
+      }
+
       ctx.restore();
     }
   }
@@ -1242,8 +1099,8 @@ this.map = new TileMap(GRID, GRID);
   const overlay = document.getElementById("startOverlay");
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const pauseBtn = document.getElementById("pauseBtn");
   const toggleAudioBtn = document.getElementById("toggleAudioBtn");
-  const toggleJoystickBtn = document.getElementById("toggleJoystickBtn");
 
   async function start(){
     overlay.style.display = "none";
@@ -1253,6 +1110,11 @@ this.map = new TileMap(GRID, GRID);
   canvas.addEventListener("pointerdown", () => { if (overlay.style.display !== "none") start(); }, {passive:true});
   restartBtn.addEventListener("click", () => game.reset());
 
+  game.onPauseChange = (paused)=>{
+    pauseBtn.textContent = paused ? "继续" : "暂停";
+  };
+  pauseBtn.addEventListener("click", ()=>game.togglePause());
+
   let audioOn = true;
   toggleAudioBtn.addEventListener("click", async ()=>{
     audioOn = !audioOn;
@@ -1261,11 +1123,7 @@ this.map = new TileMap(GRID, GRID);
     if (audioOn) await game.audio.unlock();
   });
 
-  toggleJoystickBtn.addEventListener("click", ()=>{
-    const on = !game.mobile.visible;
-    game.mobile.setVisible(on);
-    toggleJoystickBtn.textContent = on ? "摇杆：开" : "摇杆：关";
-  });
+  // (已移除) 虚拟摇杆
 
 })();
 </script>
